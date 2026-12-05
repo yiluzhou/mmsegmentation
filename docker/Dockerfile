@@ -1,35 +1,36 @@
-ARG PYTORCH="1.11.0"
-ARG CUDA="11.3"
-ARG CUDNN="8"
-ARG MMCV="2.0.1"
+ARG PYTORCH="2.15.0"
+ARG CUDA="13.4"
+ARG CUDNN="9"
 
 FROM pytorch/pytorch:${PYTORCH}-cuda${CUDA}-cudnn${CUDNN}-devel
 
-ENV TORCH_CUDA_ARCH_LIST="6.0 6.1 7.0+PTX"
+# GitHub account and branches that hold the modernized OpenMMLab repositories:
+# MMSEG_BRANCH for MMSegmentation, BRANCH for MMEngine, MMCV, MMDetection and
+# MMPretrain
+ARG FORK="https://github.com/yiluzhou"
+ARG BRANCH="modernize-2026"
+ARG MMSEG_BRANCH="modernize-2026"
+
+# GPUs to compile the mmcv operators for; CUDA 13 supports compute
+# capability 7.5 (Turing) and newer. Pass one value, e.g.
+# --build-arg TORCH_CUDA_ARCH_LIST=8.6, for a faster build.
+ARG TORCH_CUDA_ARCH_LIST="7.5 8.0 8.6 8.9 9.0 10.0 12.0+PTX"
+ENV TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST}"
 ENV TORCH_NVCC_FLAGS="-Xfatbin -compress-all"
-ENV CMAKE_PREFIX_PATH="$(dirname $(which conda))/../"
+ENV FORCE_CUDA="1"
+ENV MAX_JOBS="8"
+# PyTorch 2.12+ images install PyTorch into the system Python 3.12, which is
+# marked externally managed; installing next to it is intended in this image
+ENV PIP_BREAK_SYSTEM_PACKAGES="1"
 
-# To fix GPG key error when running apt-get update
-RUN apt-key adv --fetch-keys https://developer.download.nvidia.com/compute/cuda/repos/ubuntu1804/x86_64/3bf863cc.pub
-RUN apt-key adv --fetch-keys https://developer.download.nvidia.com/compute/machine-learning/repos/ubuntu1804/x86_64/7fa2af80.pub
-
-RUN apt-get update && apt-get install -y git ninja-build libglib2.0-0 libsm6 libxrender-dev libxext6 libgl1-mesa-dev  \
+RUN apt-get update && apt-get install -y --no-install-recommends git libglib2.0-0 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-RUN conda clean --all
-
-# Install MMCV
-ARG PYTORCH
-ARG CUDA
-ARG MMCV
-RUN ["/bin/bash", "-c", "pip install openmim"]
-RUN ["/bin/bash", "-c", "mim install mmengine"]
-RUN ["/bin/bash", "-c", "mim install mmcv==${MMCV}"]
-
-# Install MMSegmentation
-RUN git clone -b main https://github.com/open-mmlab/mmsegmentation.git /mmsegmentation
+# Install MMSegmentation and its OpenMMLab dependencies from source
+RUN git clone -b ${MMSEG_BRANCH} ${FORK}/mmsegmentation.git /mmsegmentation
 WORKDIR /mmsegmentation
-ENV FORCE_CUDA="1"
-RUN pip install -r requirements.txt
-RUN pip install --no-cache-dir -e .
+RUN FORK=${FORK} BRANCH=${BRANCH} bash .github/workflows/scripts/install_deps.sh \
+    && pip install --no-cache-dir --no-build-isolation -e . \
+    && pip install --no-cache-dir ftfy regex \
+    && pip cache purge
