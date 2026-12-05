@@ -13,6 +13,21 @@ except ImportError:
     CSEval = None
 
 import numpy as np
+
+if CSEval is not None and not hasattr(np, 'in1d'):
+    # cityscapesscripts (2.3.0 and older) calls ``np.in1d``, which NumPy
+    # 2.4 removed; ``np.isin`` gives the same result for its 1-D inputs.
+    # Give only that module a NumPy namespace that still has it.
+    import types
+
+    class _NumpyWithIn1d(types.ModuleType):
+
+        def __getattr__(self, name):
+            return getattr(np, name)
+
+    _np_compat = _NumpyWithIn1d('numpy')
+    _np_compat.in1d = np.isin
+    CSEval.np = _np_compat
 from mmengine.dist import is_main_process, master_only
 from mmengine.evaluator import BaseMetric
 from mmengine.logging import MMLogger, print_log
