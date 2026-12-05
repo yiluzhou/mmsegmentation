@@ -5,7 +5,6 @@ import torch
 from mmengine import ConfigDict
 from mmengine.structures import InstanceData
 from scipy.optimize import linear_sum_assignment
-from torch.cuda.amp import autocast
 
 from mmseg.registry import TASK_UTILS
 from .base_assigner import BaseAssigner
@@ -65,7 +64,7 @@ class HungarianAssigner(BaseAssigner):
         """
         # compute weighted cost
         cost_list = []
-        with autocast(enabled=False):
+        with torch.autocast(device_type='cuda', enabled=False):
             for match_cost in self.match_costs:
                 cost = match_cost(
                     pred_instances=pred_instances, gt_instances=gt_instances)
