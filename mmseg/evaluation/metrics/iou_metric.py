@@ -186,16 +186,19 @@ class IoUMetric(BaseMetric):
         pred_label = pred_label[mask]
         label = label[mask]
 
+        def count(x):
+            # Pixels per class, as torch.histc(x.float(), bins=num_classes,
+            # min=0, max=num_classes - 1) gave (same float32 counts), but
+            # with bincount, which has a deterministic CUDA implementation:
+            # histc made validation fail with deterministic=True.
+            x = x.long()
+            x = x[(x >= 0) & (x < num_classes)]
+            return torch.bincount(x, minlength=num_classes).float().cpu()
+
         intersect = pred_label[pred_label == label]
-        area_intersect = torch.histc(
-            intersect.float(), bins=(num_classes), min=0,
-            max=num_classes - 1).cpu()
-        area_pred_label = torch.histc(
-            pred_label.float(), bins=(num_classes), min=0,
-            max=num_classes - 1).cpu()
-        area_label = torch.histc(
-            label.float(), bins=(num_classes), min=0,
-            max=num_classes - 1).cpu()
+        area_intersect = count(intersect)
+        area_pred_label = count(pred_label)
+        area_label = count(label)
         area_union = area_pred_label + area_label - area_intersect
         return area_intersect, area_union, area_pred_label, area_label
 
