@@ -3,6 +3,7 @@ from copy import deepcopy
 from os.path import dirname, join
 from unittest import TestCase
 
+import pytest
 import torch
 from mmengine import Config, ConfigDict
 from mmengine.structures import PixelData
@@ -10,6 +11,9 @@ from mmengine.structures import PixelData
 import mmseg
 from mmseg.models.segmentors import DepthEstimator
 from mmseg.structures import SegDataSample
+
+# VPD needs the Stable Diffusion code (`ldm`) from requirements/optional.txt
+pytest.importorskip('ldm', reason='VPD needs ldm (requirements/optional.txt)')
 
 
 class TestDepthEstimator(TestCase):

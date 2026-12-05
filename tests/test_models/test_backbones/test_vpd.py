@@ -2,11 +2,15 @@
 from os.path import dirname, join
 from unittest import TestCase
 
+import pytest
 import torch
 from mmengine import Config
 
 import mmseg
 from mmseg.models.backbones import VPD
+
+# VPD needs the Stable Diffusion code (`ldm`) from requirements/optional.txt
+pytest.importorskip('ldm', reason='VPD needs ldm (requirements/optional.txt)')
 
 
 class TestVPD(TestCase):
