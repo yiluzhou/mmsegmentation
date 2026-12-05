@@ -32,5 +32,4 @@ RUN git clone -b ${MMSEG_BRANCH} ${FORK}/mmsegmentation.git /mmsegmentation
 WORKDIR /mmsegmentation
 RUN FORK=${FORK} BRANCH=${BRANCH} bash .github/workflows/scripts/install_deps.sh \
     && pip install --no-cache-dir --no-build-isolation -e . \
-    && pip install --no-cache-dir ftfy regex \
     && pip cache purge
