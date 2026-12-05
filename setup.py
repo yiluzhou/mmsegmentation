@@ -19,8 +19,9 @@ version_file = 'mmseg/version.py'
 
 def get_version():
     with open(version_file) as f:
-        exec(compile(f.read(), version_file, 'exec'))
-    return locals()['__version__']
+        version_ns = {}
+        exec(compile(f.read(), version_file, 'exec'), version_ns)
+    return version_ns['__version__']
 
 
 def parse_requirements(fname='requirements.txt', with_version=True):
@@ -107,7 +108,9 @@ def add_mim_extension():
     """
 
     # parse installment mode
-    if 'develop' in sys.argv:
+    # `editable_wheel` is what PEP 660 editable installs (pip>=21.3 with
+    # setuptools>=64) run instead of `develop`.
+    if 'develop' in sys.argv or 'editable_wheel' in sys.argv:
         # installed by `pip install -e .`
         if platform.system() == 'Windows':
             # set `copy` mode here since symlink fails on Windows.
