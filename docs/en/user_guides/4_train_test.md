@@ -34,9 +34,11 @@ Below are the optional arguments for the multi-gpu test:
 
 If you would like to resume training from a specific checkpoint, you can use:
 
-```python
+```shell
 python tools/train.py ${CONFIG_FILE} --resume --cfg-options load_from=${CHECKPOINT}
 ```
+
+See [Resume training](#resume-training) for details.
 
 **Training on CPU**: The process of training on the CPU is consistent with single GPU training if a machine does not have GPU. If it has GPUs but not wanting to use them, we just need to disable GPUs before the training process.
 
@@ -45,6 +47,88 @@ export CUDA_VISIBLE_DEVICES=-1
 ```
 
 And then run the script [above](#training-on-a-single-gpu).
+
+### Resume training
+
+If training stops before the end (Ctrl+C, a crash, a reboot, a full disk),
+resume it from the last checkpoint instead of starting again. Resuming
+restores what the checkpoint holds: the model weights, the optimizer state,
+the learning-rate schedule, the loss scale of mixed-precision training, the
+iteration, the best validation score so far, and the random seed. MMSegmentation's
+configs train for a number of iterations (`IterBasedTrainLoop`) and save a
+checkpoint every few thousand iterations (`iter_<N>.pth`), so training
+continues with the iteration after the last checkpoint; the iterations
+since then are trained again.
+
+**Automatically resume** by running the same command again with `--resume`
+added:
+
+```shell
+python tools/train.py configs/pspnet/pspnet_r50-d8_4xb4-80k_ade20k-512x512.py --resume
+```
+
+MMSegmentation looks in the work directory for the file `last_checkpoint`,
+which names the newest checkpoint, and resumes from it. If there is no
+checkpoint yet, training starts from the beginning. The work directory has
+to be the same as before: pass the same `--work-dir`, or run the command from
+the same folder, because the default `work_dirs/<config name>` is relative to
+the current folder.
+
+**Resume from a specific checkpoint** with `--resume` and `load_from`:
+
+```shell
+python tools/train.py configs/pspnet/pspnet_r50-d8_4xb4-80k_ade20k-512x512.py \
+    --resume --cfg-options load_from=work_dirs/pspnet_r50-d8_4xb4-80k_ade20k-512x512/iter_40000.pth
+```
+
+Without `--resume`, `load_from` only loads the weights and training starts
+at iteration 0 (fine-tuning). A best checkpoint (`best_mIoU_iter_<N>.pth`,
+written when the config sets `default_hooks.checkpoint.save_best`) holds
+only the weights, without the optimizer state; use it for testing or
+fine-tuning, not for resuming.
+
+**What resuming costs.** To continue with the data the interrupted run would
+have seen next, the iteration-based loop reads and discards the batches of
+the iterations already trained before it trains again. The data loader
+workers do this at their normal speed, about 200 ADE20K images per second
+on a 10-core CPU, so resuming late in a long schedule takes a few minutes
+before the first logged iteration (for example 160,000 images, iteration
+80,000 at 2 images per GPU, take about 13 minutes per GPU).
+
+**Save checkpoints often enough, and not too many.** The configs save every
+2,000 to 32,000 iterations (`default_hooks.checkpoint.interval`) and keep
+all of them. To save more often and keep only the newest three:
+
+```shell
+python tools/train.py ${CONFIG_FILE} \
+    --cfg-options default_hooks.checkpoint.interval=2000 default_hooks.checkpoint.max_keep_ckpts=3
+```
+
+Use the same `--cfg-options` when you resume. Checkpoints are written to a
+temporary file first and renamed when complete, so an interruption while
+saving does not damage the previous checkpoints: training resumes from the
+one before.
+
+**What to keep the same.** Resume with the same config, the same number of
+GPUs and batch size, and the same `--cfg-options` as the interrupted
+training. Mixed precision (`--amp`) can be switched on or off when
+resuming. A checkpoint written by MMSegmentation 1.2.2 on the older stack
+(Python 3.9, PyTorch 2.0) can be resumed on this branch.
+
+**Is the result the same as without the interruption?** The data, the data
+augmentation, the optimizer and the learning-rate schedule continue exactly
+where they stopped. Random numbers drawn in the main process restart from
+the seed, though: dropout and drop path (used by SegFormer, Swin, most
+decode heads) then make different random choices than the uninterrupted run
+would have, so the result is statistically the same, not bit for bit. With
+a fixed seed, deterministic algorithms and a model without dropout, resuming
+gives exactly the same weights (checked for SegFormer-B0 with dropout and
+drop path set to 0, also after Ctrl+C during a checkpoint save):
+
+```shell
+python tools/train.py ${CONFIG_FILE} --resume --cfg-options \
+    randomness.seed=0 randomness.deterministic=True train_dataloader.persistent_workers=False
+```
 
 ### Testing on a single GPU
 
