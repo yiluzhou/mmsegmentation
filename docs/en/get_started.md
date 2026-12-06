@@ -236,7 +236,9 @@ print(result['predictions'].shape)   # (512, 1024): one class index per pixel
 ```
 
 The checkpoint is downloaded on first use. Then train a model on your own
-data as described in [Train and test](./user_guides/4_train_test.md).
+data as described in [Train and test](./user_guides/4_train_test.md), and
+deploy it with ONNX Runtime or TensorRT as described in
+[Deploy](./user_guides/deploy.md).
 
 ### Edit MMSegmentation and train from your own folder
 

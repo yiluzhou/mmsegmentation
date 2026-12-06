@@ -17,5 +17,6 @@ Useful Tools
 
    visualization.md
    useful_tools.md
-   deployment.md
+   deploy.md
+   5_deployment.md
    visualization_feature_map.md
