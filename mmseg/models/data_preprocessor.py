@@ -51,6 +51,11 @@ class SegDataPreProcessor(BaseDataPreprocessor):
         test_cfg (dict, optional): The padding size config in testing, if not
             specify, will use `size` and `size_divisor` params as default.
             Defaults to None, only supports keys `size` or `size_divisor`.
+        channels_last (bool): Return the batch in channels-last (NHWC)
+            memory format, which makes convolutions faster on tensor cores,
+            mostly with mixed precision. The values are the same; the
+            convolution kernels, and so the rounding, can differ.
+            Defaults to False.
     """
 
     def __init__(
@@ -65,8 +70,10 @@ class SegDataPreProcessor(BaseDataPreprocessor):
         rgb_to_bgr: bool = False,
         batch_augments: Optional[List[dict]] = None,
         test_cfg: dict = None,
+        channels_last: bool = False,
     ):
         super().__init__()
+        self.channels_last = channels_last
         self.size = size
         self.size_divisor = size_divisor
         self.pad_val = pad_val
@@ -148,4 +155,6 @@ class SegDataPreProcessor(BaseDataPreprocessor):
             else:
                 inputs = torch.stack(inputs, dim=0)
 
+        if self.channels_last:
+            inputs = inputs.contiguous(memory_format=torch.channels_last)
         return dict(inputs=inputs, data_samples=data_samples)
