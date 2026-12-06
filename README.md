@@ -103,6 +103,14 @@ v1.2.0 was released on 10/12/2023, from 1.1.0 to 1.2.0, we have added or updated
 
 ## Installation
 
+**Python 3.13+, PyTorch 2.10+ and CUDA 13:** use the `modernize-2026` branch
+of this fork, with MMEngine, MMCV, MMDetection and MMPretrain built from
+their `modernize-2026` branches. See
+[Python 3.13+ and PyTorch 2.10+](docs/en/get_started.md#python-313-and-pytorch-210-modernize-2026-branch)
+for Conda, uv and Docker instructions, and
+[Deploy](docs/en/user_guides/deploy.md) for ONNX Runtime and TensorRT. The
+link below is for the original stack.
+
 Please refer to [get_started.md](docs/en/get_started.md#installation) for installation and [dataset_prepare.md](docs/en/user_guides/2_dataset_prepare.md#prepare-datasets) for dataset preparation.
 
 ## Get Started
