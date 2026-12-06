@@ -16,7 +16,8 @@ python tools/train.py  ${CONFIG_FILE} [optional arguments]
 This tool accepts several optional arguments, including:
 
 - `--work-dir ${WORK_DIR}`: Override the working directory.
-- `--amp`: Use auto mixed precision training.
+- `--amp`: Use auto mixed precision training (see [Training and evaluation speed](#training-and-evaluation-speed); `--amp-dtype bfloat16` for bfloat16).
+- `--channels-last`: Give the model channels-last (NHWC) images.
 - `--resume`: Resume from the latest checkpoint in the work_dir automatically.
 - `--cfg-options ${OVERRIDE_CONFIGS}`: Override some settings in the used config, and the key-value pair in xxx=yyy format will be merged into the config file.
   For example, '--cfg-option model.encoder.in_channels=6'. Please see this [guide](./1_config.md#Modify-config-through-script-arguments) for more details.
@@ -129,6 +130,53 @@ drop path set to 0, also after Ctrl+C during a checkpoint save):
 python tools/train.py ${CONFIG_FILE} --resume --cfg-options \
     randomness.seed=0 randomness.deterministic=True train_dataloader.persistent_workers=False
 ```
+
+### Training and evaluation speed
+
+This branch (`optimize-2026`, with MMEngine and MMCV from their
+`optimize-2026` branches) trains and evaluates faster than `modernize-2026`
+with the same results:
+
+- **Validation and testing** no longer let cuDNN autotune for every new image
+  size. The configs enable autotuning (`env_cfg.cudnn_benchmark=True`), which
+  helps training with its fixed crop size, but test pipelines that keep the
+  aspect ratio (ADE20K, Pascal Context, ...) give almost every image its own
+  size, and autotuning then took about 1 s per image. Validating PSPNet-R50
+  on all 2000 ADE20K val images now takes 91 s instead of about 10 minutes
+  on an RTX 3090, SegFormer-B0 51 s instead of 3 to 6 minutes, with the same
+  mIoU (41.13, 37.41) and reproducible predictions. Inference with a single
+  input size (sliding windows, fixed resize) still autotunes.
+- **Training** waits less for the data loader and keeps reserved GPU memory
+  close to what is used (`tools/train.py` and `tools/test.py` turn on
+  PyTorch's expandable memory segments; set `PYTORCH_CUDA_ALLOC_CONF` to
+  override). With a fixed seed and `randomness.deterministic=True`, training
+  gives bit-identical weights and losses on both branches.
+
+Seconds per iteration with `tools/train.py`'s defaults on an RTX 3090
+(ADE20K, 512 x 512 crops; batch 16 for SegFormer-B0 and PIDNet-S, 8 for
+PSPNet-R50 and UPerNet-Swin-T), and peak GPU memory:
+
+| Model          | modernize-2026 | optimize-2026  | optimize-2026 `--amp` |
+| -------------- | -------------- | -------------- | --------------------- |
+| SegFormer-B0   | 0.469, 13.6 GB | 0.414, 13.6 GB | 0.381, 11.8 GB        |
+| PSPNet-R50     | 0.703, 22.7 GB | 0.693, 22.9 GB | 0.557, 9.7 GB         |
+| PIDNet-S       | 0.537, 17.2 GB | 0.507, 17.2 GB | 0.500, 16.2 GB        |
+| UPerNet-Swin-T | 0.819, 18.8 GB | 0.771, 18.8 GB | 0.594, 11.4 GB        |
+
+The models compute on the GPU most of the time, so the default training
+speed-up is 1 to 12 %. More is opt-in:
+
+- `--amp` trains with automatic mixed precision (FP16), 1.0 to 1.3 times
+  faster and with up to 58 % less GPU memory (PSPNet-R50: 9.7 instead of
+  22.9 GB), so larger batches fit. Its accuracy matches FP32: short ADE20K trainings (4,000
+  iterations, two seeds) reached SegFormer-B0 19.53 mIoU (FP32 19.54),
+  PSPNet-R50 17.34 (17.26), PIDNet-S 16.61 (16.51) and UPerNet-Swin-T 12.28
+  (12.32).
+- `--amp --amp-dtype bfloat16` uses bfloat16 instead (RTX 30 series, A100
+  and newer); on an RTX 3090 it is as fast as FP16.
+- `--channels-last` gives the model channels-last images. It did not help
+  these models (PIDNet-S with `--amp` became 1.7 times slower); try it on
+  yours.
 
 ### Testing on a single GPU
 

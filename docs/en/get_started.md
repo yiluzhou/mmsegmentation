@@ -1,11 +1,14 @@
-# Python 3.13+ and PyTorch 2.10+ (modernize-2026 branch)
+# Python 3.13+ and PyTorch 2.10+ (optimize-2026 branch)
 
-The `modernize-2026` branch runs on Python 3.13 and 3.14, PyTorch 2.10 to
+The `optimize-2026` branch trains and evaluates faster than
+`modernize-2026`, with the same results; see
+[Training and evaluation speed](./user_guides/4_train_test.md#training-and-evaluation-speed).
+Like `modernize-2026` it runs on Python 3.13 and 3.14, PyTorch 2.10 to
 2.15, CUDA 13, NumPy 2 and OpenCV 5. The released MMEngine and MMCV
 packages do not support this stack, and MMCV publishes no wheels for it, so
-both are built from their `modernize-2026` branches, as are MMDetection
-(needed by Mask2Former and MaskFormer) and MMPretrain (needed by the
-configs that use its backbones). The sections further down describe the
+both are built from their `optimize-2026` branches, as is MMPretrain
+(needed by the configs that use its backbones); MMDetection (needed by
+Mask2Former and MaskFormer) comes from its `modernize-2026` branch. The sections further down describe the
 older stack and do not apply to this branch.
 
 Tested combinations (Linux, RTX 3090):
@@ -75,13 +78,13 @@ python -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda
 export TORCH_CUDA_ARCH_LIST="8.6"   # your GPU
 export MAX_JOBS=8                    # parallel compile jobs; lower it if memory runs out
 pip install -U pip setuptools wheel ninja numpy opencv-python-headless
-pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@modernize-2026"
-FORCE_CUDA=1 pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@modernize-2026"
+pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@optimize-2026"
+FORCE_CUDA=1 pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@optimize-2026"
 pip install --no-build-isolation \
     "mmdet @ git+https://github.com/yiluzhou/mmdetection.git@modernize-2026" \
-    "mmpretrain @ git+https://github.com/yiluzhou/mmpretrain.git@modernize-2026"
+    "mmpretrain @ git+https://github.com/yiluzhou/mmpretrain.git@optimize-2026"
 
-git clone -b modernize-2026 https://github.com/yiluzhou/mmsegmentation.git
+git clone -b optimize-2026 https://github.com/yiluzhou/mmsegmentation.git
 cd mmsegmentation
 pip install --no-build-isolation -e .
 ```
@@ -105,7 +108,7 @@ With a CUDA 13 toolkit installed on the system:
 export CUDA_HOME=/usr/local/cuda-13.4   # or wherever your toolkit is
 export PATH=$CUDA_HOME/bin:$PATH
 
-git clone -b modernize-2026 https://github.com/yiluzhou/mmsegmentation.git
+git clone -b optimize-2026 https://github.com/yiluzhou/mmsegmentation.git
 cd mmsegmentation
 uv venv --python 3.13
 source .venv/bin/activate
@@ -114,11 +117,11 @@ uv pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.py
 export TORCH_CUDA_ARCH_LIST="8.6"   # your GPU
 export MAX_JOBS=8
 uv pip install setuptools wheel ninja numpy opencv-python-headless
-uv pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@modernize-2026"
-FORCE_CUDA=1 uv pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@modernize-2026"
+uv pip install "mmengine @ git+https://github.com/yiluzhou/mmengine.git@optimize-2026"
+FORCE_CUDA=1 uv pip install --no-build-isolation -v "mmcv @ git+https://github.com/yiluzhou/mmcv.git@optimize-2026"
 uv pip install --no-build-isolation \
     "mmdet @ git+https://github.com/yiluzhou/mmdetection.git@modernize-2026" \
-    "mmpretrain @ git+https://github.com/yiluzhou/mmpretrain.git@modernize-2026"
+    "mmpretrain @ git+https://github.com/yiluzhou/mmpretrain.git@optimize-2026"
 uv pip install --no-build-isolation -e .
 ```
 
@@ -151,12 +154,12 @@ Check that containers see the GPU:
 docker run --rm --gpus all ubuntu nvidia-smi -L
 ```
 
-**2. Build the image.** The [Dockerfile](https://github.com/yiluzhou/mmsegmentation/blob/modernize-2026/docker/Dockerfile)
+**2. Build the image.** The [Dockerfile](https://github.com/yiluzhou/mmsegmentation/blob/optimize-2026/docker/Dockerfile)
 starts from the official PyTorch image (PyTorch 2.15.0, CUDA 13.4, cuDNN 9,
 Python 3.12) and builds the branches from GitHub inside it:
 
 ```shell
-git clone -b modernize-2026 https://github.com/yiluzhou/mmsegmentation.git
+git clone -b optimize-2026 https://github.com/yiluzhou/mmsegmentation.git
 cd mmsegmentation
 docker build -t mmsegmentation --build-arg TORCH_CUDA_ARCH_LIST=8.6 docker/
 ```
@@ -166,8 +169,9 @@ docker build -t mmsegmentation --build-arg TORCH_CUDA_ARCH_LIST=8.6 docker/
 | `TORCH_CUDA_ARCH_LIST` | `7.5 8.0 8.6 8.9 9.0 10.0 12.0+PTX` | GPUs to compile MMCV for. One value builds much faster; the default runs on every CUDA 13 GPU.     |
 | `PYTORCH`, `CUDA`      | `2.15.0`, `13.4`                    | Base image `pytorch/pytorch:${PYTORCH}-cuda${CUDA}-cudnn9-devel`, for example `2.10.0` and `13.0`. |
 | `FORK`                 | `https://github.com/yiluzhou`       | Where the repositories are cloned from.                                                            |
-| `MMSEG_BRANCH`         | `modernize-2026`                    | Branch of MMSegmentation.                                                                          |
-| `BRANCH`               | `modernize-2026`                    | Branch of MMEngine, MMCV, MMDetection and MMPretrain.                                              |
+| `MMSEG_BRANCH`         | `optimize-2026`                     | Branch of MMSegmentation.                                                                          |
+| `BRANCH`               | `optimize-2026`                     | Branch of MMEngine, MMCV and MMPretrain.                                                           |
+| `MMDET_BRANCH`         | `modernize-2026`                    | Branch of MMDetection.                                                                             |
 
 The image is built from the branches on GitHub, not from your local files;
 rebuild with `--no-cache` to pick up new commits.
@@ -261,7 +265,7 @@ than the steps above, activate the environment and install it from there:
 
 ```shell
 cd my_project
-git clone -b modernize-2026 https://github.com/yiluzhou/mmsegmentation.git
+git clone -b optimize-2026 https://github.com/yiluzhou/mmsegmentation.git
 pip install --no-build-isolation -e mmsegmentation
 # in a uv environment:
 # uv pip install --no-build-isolation -e mmsegmentation
