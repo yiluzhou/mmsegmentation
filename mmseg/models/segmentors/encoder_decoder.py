@@ -337,10 +337,11 @@ class EncoderDecoder(BaseSegmentor):
                 'Image shapes are different in the batch.',
                 logger='current',
                 level=logging.WARN)
-        if self.test_cfg.mode == 'slide':
-            seg_logit = self.slide_inference(inputs, batch_img_metas)
-        else:
-            seg_logit = self.whole_inference(inputs, batch_img_metas)
+        with self._cudnn_autotune_guard(inputs):
+            if self.test_cfg.mode == 'slide':
+                seg_logit = self.slide_inference(inputs, batch_img_metas)
+            else:
+                seg_logit = self.whole_inference(inputs, batch_img_metas)
 
         return seg_logit
 

@@ -321,12 +321,13 @@ class DepthEstimator(EncoderDecoder):
                 'Image shapes are different in the batch.',
                 logger='current',
                 level=logging.WARN)
-        if self.test_cfg.mode == 'slide':
-            depth_map = self.slide_inference(inputs, batch_img_metas)
-        if self.test_cfg.mode == 'slide_flip':
-            depth_map = self.slide_flip_inference(inputs, batch_img_metas)
-        else:
-            depth_map = self.whole_inference(inputs, batch_img_metas)
+        with self._cudnn_autotune_guard(inputs):
+            if self.test_cfg.mode == 'slide':
+                depth_map = self.slide_inference(inputs, batch_img_metas)
+            if self.test_cfg.mode == 'slide_flip':
+                depth_map = self.slide_flip_inference(inputs, batch_img_metas)
+            else:
+                depth_map = self.whole_inference(inputs, batch_img_metas)
 
         return depth_map
 

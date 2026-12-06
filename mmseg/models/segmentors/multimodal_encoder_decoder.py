@@ -323,10 +323,11 @@ class MultimodalEncoderDecoder(BaseSegmentor):
         assert self.test_cfg.mode in ['slide', 'whole']
         ori_shape = batch_img_metas[0]['ori_shape']
         assert all(_['ori_shape'] == ori_shape for _ in batch_img_metas)
-        if self.test_cfg.mode == 'slide':
-            seg_logit = self.slide_inference(inputs, batch_img_metas)
-        else:
-            seg_logit = self.whole_inference(inputs, batch_img_metas)
+        with self._cudnn_autotune_guard(inputs):
+            if self.test_cfg.mode == 'slide':
+                seg_logit = self.slide_inference(inputs, batch_img_metas)
+            else:
+                seg_logit = self.whole_inference(inputs, batch_img_metas)
 
         return seg_logit
 
