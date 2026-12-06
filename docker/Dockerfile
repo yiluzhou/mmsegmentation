@@ -5,11 +5,12 @@ ARG CUDNN="9"
 FROM pytorch/pytorch:${PYTORCH}-cuda${CUDA}-cudnn${CUDNN}-devel
 
 # GitHub account and branches that hold the modernized OpenMMLab repositories:
-# MMSEG_BRANCH for MMSegmentation, BRANCH for MMEngine, MMCV, MMDetection and
-# MMPretrain
+# MMSEG_BRANCH for MMSegmentation, BRANCH for MMEngine, MMCV and MMPretrain,
+# MMDET_BRANCH for MMDetection (which has no optimize-2026 branch)
 ARG FORK="https://github.com/yiluzhou"
-ARG BRANCH="modernize-2026"
-ARG MMSEG_BRANCH="modernize-2026"
+ARG BRANCH="optimize-2026"
+ARG MMSEG_BRANCH="optimize-2026"
+ARG MMDET_BRANCH="modernize-2026"
 
 # GPUs to compile the mmcv operators for; CUDA 13 supports compute
 # capability 7.5 (Turing) and newer. Pass one value, e.g.
@@ -30,6 +31,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends git libglib2.0-
 # Install MMSegmentation and its OpenMMLab dependencies from source
 RUN git clone -b ${MMSEG_BRANCH} ${FORK}/mmsegmentation.git /mmsegmentation
 WORKDIR /mmsegmentation
-RUN FORK=${FORK} BRANCH=${BRANCH} bash .github/workflows/scripts/install_deps.sh \
+RUN FORK=${FORK} BRANCH=${BRANCH} MMDET_BRANCH=${MMDET_BRANCH} bash .github/workflows/scripts/install_deps.sh \
     && pip install --no-cache-dir --no-build-isolation -e . \
     && pip cache purge
