@@ -1,12 +1,13 @@
-# Deploy models with MMDeploy (modernize-2026 branch)
+# Deploy models with MMDeploy (optimize-2026 branch)
 
 This page shows how to convert MMSegmentation models to ONNX Runtime and
-TensorRT with [MMDeploy](https://github.com/yiluzhou/mmdeploy/tree/modernize-2026),
+TensorRT with [MMDeploy](https://github.com/yiluzhou/mmdeploy/tree/optimize-2026),
 run them, and compare their speed and predictions with the PyTorch model.
-On this branch use the `modernize-2026` branch of MMDeploy, which runs on
+On this branch use the `optimize-2026` branch of MMDeploy, which runs on
 the same stack (Python 3.13+, PyTorch 2.10+, CUDA 13) with ONNX Runtime 1.32
 (on the CPU and with the CUDA execution provider) and TensorRT 11.5, in FP32,
-FP16 and INT8. The released MMDeploy 1.3.1 does not run on this stack. The
+FP16 and INT8, and adds opt-in CUDA graphs (see below). The released
+MMDeploy 1.3.1 does not run on this stack. The
 older page [Model Deployment](./5_deployment.md) describes MMDeploy's own
 tools in general.
 
@@ -20,7 +21,7 @@ MMSegmentation has two scripts for it in `tools/deployment/`:
 
 MMDeploy supports the encoder-decoder segmentors of MMSegmentation
 (MMDeploy's
-[list](https://github.com/yiluzhou/mmdeploy/blob/modernize-2026/docs/en/04-supported-codebases/mmseg.md));
+[list](https://github.com/yiluzhou/mmdeploy/blob/optimize-2026/docs/en/04-supported-codebases/mmseg.md));
 see [Which models export with dynamic sizes](#which-models-export-with-dynamic-sizes)
 for the limits found on this branch.
 
@@ -46,15 +47,15 @@ pip install onnx==1.23.2 onnxruntime-gpu==1.32.0 onnxconverter-common==1.16.0 \
     tensorrt-cu13==11.5.0.63 h5py
 # CPU only, instead: pip install onnx==1.23.2 onnxruntime==1.32.0 onnxconverter-common==1.16.0 h5py
 
-git clone -b modernize-2026 --recursive https://github.com/yiluzhou/mmdeploy.git
+git clone -b optimize-2026 --recursive https://github.com/yiluzhou/mmdeploy.git
 cd mmdeploy
 ```
 
 Then build MMDeploy's custom operators and the SDK, and install the Python
 package, as described in MMDeploy's
-[Build the custom operators and the SDK](https://github.com/yiluzhou/mmdeploy/blob/modernize-2026/docs/en/get_started.md#build-the-custom-operators-and-the-sdk)
+[Build the custom operators and the SDK](https://github.com/yiluzhou/mmdeploy/blob/optimize-2026/docs/en/get_started.md#build-the-custom-operators-and-the-sdk)
 (on a CPU-only machine:
-[CPU only](https://github.com/yiluzhou/mmdeploy/blob/modernize-2026/docs/en/get_started.md#cpu-only)).
+[CPU only](https://github.com/yiluzhou/mmdeploy/blob/optimize-2026/docs/en/get_started.md#cpu-only)).
 The SDK must be built with MMSegmentation's code base (`mmseg`, or `all`):
 
 ```shell
@@ -182,6 +183,14 @@ result = inference_model(
     device='cuda')
 print(result[0].pred_sem_seg.data.shape)   # (1, H, W): one class per pixel
 ```
+
+To run with CUDA graphs, add `backend_config = dict(cuda_graph=True)`
+to the deploy config (in `deploy_cfg.py`, or a config that has it as
+`_base_`); they apply to the Python API (`inference_model`, `tools/test.py`),
+not to the SDK. Use them with models converted with `--static`, or check
+the results: with dynamic sizes, OCRNet-HR18s in TensorRT FP32 gave other
+predictions with CUDA graphs (96.9 % of the pixels as PyTorch instead of
+99.6 %).
 
 With the SDK, without PyTorch at run time (C, C++, C# and Java have the
 same API):
@@ -367,6 +376,24 @@ What the numbers show:
   the model file.
 - PyTorch with automatic mixed precision (AMP) is faster than FP32 for
   DeepLabV3+ and PSPNet, slower for the others at batch 1.
+
+Network on the GPU with CUDA graphs (`benchmark.py --cuda-graph`, MMDeploy
+`optimize-2026`), ms per image:
+
+| Model           | Input   | TensorRT FP16 | + CUDA graph | ORT CUDA FP32 | + CUDA graph |
+| --------------- | ------- | ------------- | ------------ | ------------- | ------------ |
+| DeepLabV3+-R50  | dynamic | 7.26          | 7.07         | 28.11         | 27.30        |
+| OCRNet-HR18s    | dynamic | 5.95          | 4.34         | 22.94         | 11.83        |
+| PSPNet-R50      | 512x512 | 4.92          | 4.73         | 17.96         | 17.43        |
+| UPerNet-Swin-T  | 512x512 | 7.12          | 6.78         | 30.43         | 28.85        |
+| SegFormer-B0    | 512x512 | 2.96          | 1.76         | 9.60          | 9.56         |
+| SegNeXt-T       | 512x512 | 5.25 (FP32)   | 4.13 (FP32)  | 17.65         | 5.56         |
+| Mask2Former-R50 | 512x512 | 15.09 (FP32)  | 12.48 (FP32) | 809.27        | 825.61       |
+
+- **CUDA graphs help small models most**: SegFormer-B0 in TensorRT FP16
+  1.7 times faster (1.8 instead of 3.0 ms), SegNeXt-T and OCRNet-HR18s in
+  ONNX Runtime 1.9 to 3.2 times faster; the ResNet-50 models gain 2 to 5 %.
+  The predictions are the same as without (except the case above).
 
 ## Which backend to use
 
